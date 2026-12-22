@@ -1,0 +1,2 @@
+{"id":"./","name":"Dükkân defteri","short_name":"Defter","lang":"tr","start_url":"./","scope":"./","display":"standalone","background_color":"#123f9f","theme_color":"#123f9f",
+"icons":[{"src":"ikon-192.png","sizes":"192x192","type":"image/png"},{"src":"ikon-512.png","sizes":"512x512","type":"image/png"},{"src":"ikon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
