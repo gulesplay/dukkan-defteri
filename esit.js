@@ -56,19 +56,20 @@ const Esit = (() => {
   let durum = 'bekle', haber = () => {}, calisiyor = false, tekrar = false, bekle = 0, zaman;
   const de = (d, yeni) => { durum = d; haber(yeni); };
 
-  async function rpc(f, b) {
-    let r; try { r = await fetch(`${AYAR.url}/rest/v1/rpc/${f}`, { method: 'POST', headers: { apikey: AYAR.key, 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal: AbortSignal.timeout?.(20000) }); } catch { throw Error('AG'); }
+  async function iste(yol, b, jeton) {
+    let r; try { r = await fetch(AYAR.url + yol, { method: 'POST', headers: { apikey: AYAR.key, 'Content-Type': 'application/json', ...(jeton && { Authorization: 'Bearer ' + jeton }) }, body: JSON.stringify(b), signal: AbortSignal.timeout?.(20000) }); } catch { throw Error('AG'); }
     if (r.ok) return r.status === 204 ? null : r.json();
-    const h = await r.json().catch(() => ({})); throw Error(['KOD', 'VAR', 'COK'].includes(h.message) ? h.message : 'AG');
+    const h = await r.json().catch(() => ({})); throw Error(['KOD', 'COK', 'UYE', 'SAHIP', 'ADRES'].includes(h.message) ? h.message : 'AG');
   }
+  const rpc = (f, b, jeton) => iste('/rest/v1/rpc/' + f, b, jeton);
 
   async function esitle() {
-    if (!ben?.kod || kapali) return; if (calisiyor) { tekrar = true; return; }
-    calisiyor = true; clearTimeout(zaman);
+    if (!ben?.anahtar || kapali || durum === 'giris') return; if (calisiyor) { tekrar = true; return; }
+    calisiyor = true; clearTimeout(zaman); let anahtar;
     try {
       do {
-        tekrar = false; const n = kuyruk.slice(0, 200);
-        const r = await rpc('defter_esit', { p_kod: ben.kod, p_cihaz: ben.cihaz, p_ad: ben.ad, p_ver: ver, p_liste: n });
+        tekrar = false; anahtar = ben.anahtar; const n = kuyruk.slice(0, 200);
+        const r = await rpc('defter_esit', { p_anahtar: ben.anahtar, p_ad: ben.ad, p_ver: ver, p_liste: n });
         if (kapali || !ben) return;
         uygula(uzak, n); kuyruk.splice(0, n.length);
         for (const x of r.satirlar) if (x.s) delete uzak[x.a]; else uzak[x.a] = x.v;
@@ -77,7 +78,7 @@ const Esit = (() => {
         bekle = 0; if (r.kanal !== kanal) { kanal = r.kanal; dinle(); }
         de(kuyruk.length ? 'yolla' : 'tamam', r.satirlar.length > 0);
       } while (tekrar);
-    } catch (h) { if (h.message === 'KOD') de('kod'); else { bekle = Math.min(30000, bekle * 2 || 2000); de('yok'); } }
+    } catch (h) { if (h.message === 'KOD' && ben?.anahtar !== anahtar) bekle = 100; else if (h.message === 'KOD') de('giris'); else { bekle = Math.min(30000, bekle * 2 || 2000); de('yok'); } }
     finally { calisiyor = false; zaman = setTimeout(esitle, bekle || (document.hidden ? 120000 : 25000)); }
   }
 
@@ -94,35 +95,44 @@ const Esit = (() => {
   }
   const uyan = () => { bekle = 0; esitle(); if (!ws || ws.readyState > 1) dinle(); };
 
-  const HARF = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
-  const kodUret = () => { let s = ''; while (s.length < 12) { const b = crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 240) s += HARF[b % 30]; } return s; };
-  const kodOku = s => String(s).toUpperCase().replace(/İ/g, 'I').replace(/[^A-Z0-9]/g, '');
-  const kodYaz = s => s.match(/.{1,4}/g).join('-');
-
-  async function baglan(ad, kod, cihaz = crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16))) {
-    await rpc('defter_esit', { p_kod: kod, p_cihaz: cihaz, p_ad: ad, p_ver: 0, p_liste: [] });
-    ben = { ad, kod, cihaz }; uzak = {}; ver = 0; kuyruk = []; no = 0; await koy({ ben, uzak, ver, kuyruk, no }); await esitle();
+  /* ---- Google ile giriş: Google kimliği bir kez doğrulanır, cihaz kendi anahtarını alır ---- */
+  const onalti = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+  async function girisAdres(mac) {
+    const tek = onalti(32), durum_ = (mac ? 'mac-' : 'web-') + onalti(16);
+    const ozet = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tek)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem('giris', JSON.stringify({ tek, durum: durum_ }));
+    return 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: AYAR.google, redirect_uri: location.origin + location.pathname, response_type: 'id_token', scope: 'openid email profile', prompt: 'select_account', nonce: ozet, state: durum_ });
+  }
+  async function girisBitir(parca) {
+    const p = new URLSearchParams(parca), g = JSON.parse(localStorage.getItem('giris') || 'null'); localStorage.removeItem('giris');
+    if (p.get('error')) throw Error('VAZGEC');
+    const kimlik = p.get('id_token'); if (!kimlik || !g || p.get('state') !== g.durum) throw Error('ESKI');
+    const o = await iste('/auth/v1/token?grant_type=id_token', { provider: 'google', id_token: kimlik, nonce: g.tek });
+    const u = o.user?.user_metadata || {}, ad = ben?.ad || String(u.full_name || u.name || u.email || '').split(/[ @]/)[0] || 'Adsız';
+    const y = { ad, anahtar: onalti(32), cihaz: ben?.cihaz || crypto.randomUUID() };
+    try { await rpc('defter_giris', { p_cihaz: y.cihaz, p_anahtar: y.anahtar, p_ad: ad }, o.access_token); } catch (h) { h.eposta = o.user?.email; throw h; } finally { iste('/auth/v1/logout?scope=local', {}, o.access_token).catch(() => {}); }
+    ben = y; durum = 'bekle'; bekle = 0; await koy({ ben, uzak, ver, kuyruk, no }); await esitle();
   }
 
   return {
-    duzle, kur, fark, uygula, kopya, kodOku, kodYaz, esitle,
+    duzle, kur, fark, uygula, kopya, esitle,
     async basla(f) {
       haber = f; await ac(); navigator.storage?.persist?.();
       // Aynı cihazda iki pencere açılırsa sonuncusu çalışır, öteki durur
       await sureli(new Promise(ok => navigator.locks ? navigator.locks.request('dukkan-defteri', { steal: true }, () => { ok(); return new Promise(() => {}); }).catch(() => { kapali = true; ws?.close(); de('kapali'); }) : ok()), 3000).catch(() => {});
       [ben, uzak, ver, kuyruk, no] = await Promise.all(['ben', 'uzak', 'ver', 'kuyruk', 'no'].map(al)); uzak ??= {}; ver ??= 0; kuyruk ??= []; no ??= 0;
       addEventListener('online', uyan); addEventListener('focus', () => bekle && uyan()); document.addEventListener('visibilitychange', () => document.hidden || uyan());
+      if (ben && !ben.anahtar) ben = null;
       esitle(); return ben;
     },
     defter: () => kur(uygula({ ...uzak }, kuyruk)),
     async ekle(l) { if (!l.length || kapali) return; for (const x of kopya(l)) kuyruk.push({ no: ++no, ...x }); de('yolla'); try { await koy({ kuyruk, no }); } catch { de('dolu'); } esitle(); },
     ben: () => ben, durum: () => durum, bekleyen: () => kuyruk.length,
-    varMi: () => rpc('defter_var', {}),
-    baglan, async kurYeni(ad) { const kod = kodUret(); await rpc('defter_kur', { kod }); await baglan(ad, kod); return kod; },
-    cihazlar: () => rpc('defter_cihazlar', { p_kod: ben.kod }),
-    async adDegis(ad) { ben = { ...ben, ad }; await koy({ ben }); esitle(); },
-    async kodDegis() { const y = kodUret(); await rpc('defter_kod', { p_kod: ben.kod, p_yeni: y }); ben = { ...ben, kod: y }; await koy({ ben }); esitle(); return y; },
-    async kodGir(kod) { await rpc('defter_esit', { p_kod: kod, p_cihaz: ben.cihaz, p_ad: ben.ad, p_ver: ver, p_liste: [] }); ben = { ...ben, kod }; await koy({ ben }); de('bekle'); esitle(); }
+    girisAdres, girisBitir,
+    kisiler: () => rpc('defter_kisiler', { p_anahtar: ben.anahtar }),
+    kisiEkle: e => rpc('defter_kisi_ekle', { p_anahtar: ben.anahtar, p_eposta: e }),
+    cikar: (e, c) => rpc('defter_cikar', { p_anahtar: ben.anahtar, p_eposta: e, p_cihaz: c }).then(esitle),
+    async adDegis(ad) { ben = { ...ben, ad }; await koy({ ben }); esitle(); }
   };
 })();
 if (typeof module !== 'undefined') module.exports = Esit;

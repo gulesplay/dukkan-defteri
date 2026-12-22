@@ -1,0 +1,21 @@
+project_id = "ijstqnelzjlzffrvrdyg"
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+[auth]
+enabled = true
+site_url = "https://gulesplay.github.io/dukkan-defteri/"
+additional_redirect_urls = []
+jwt_expiry = 3600
+enable_signup = true
+[auth.email]
+enable_signup = false
+enable_confirmations = true
+[auth.external.google]
+enabled = true
+client_id = "187315344826-ninqonc4n4393ouquerrt0k2rig69jq0.apps.googleusercontent.com"
+# Google kimliği doğrudan doğrulanıyor, gizli anahtar kullanılmıyor; araç boş bırakmaya izin vermediği için bu yazı var.
+secret = "kullanilmiyor"
+skip_nonce_check = false

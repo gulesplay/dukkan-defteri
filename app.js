@@ -229,10 +229,9 @@ const F = {
   bakim: { b: 'Bakım zamanı gelenler', g: () => S.k.filter(e => e.tip === 'teslim' && e.bakim && gunOku(e.bakim) <= Date.now() + 7 * 864e5).map(e => { const j = is(e.isid); return row(`${esc(j.pl)} ${esc(j.ar)}`, `${esc(kisi(j.kid).ad)} · ${tarih(gunOku(e.bakim))}`, 'Aç', `data-a="ac" data-e="isler" data-v="${j.id}"`); }).join('') },
   excel: { b: 'Excel için kopyala', g: () => '<p>Birini kopyalayın, Excel’de boş bir sayfaya yapıştırın.</p><div class="dik">' + [['k', 'Bütün kayıtlar'], ['kisi', 'Kişiler ve borçlar'], ['parca', 'Parçalar ve stok']].map(([a, t]) => btn(t, `data-a="kopya" data-v="${a}"`, 'alt')).join('') + '</div>' },
   ayar: { b: 'Ayarlar', g: () => `<p class="kal" id="ayd">${esc(DURUM()[1])}</p>` + I('ben', 'Bu cihazı kullanan', Esit.ben().ad) + btn('Adı kaydet', 'data-a="addegis"', 'alt')
-    + '<h3>Bağlı cihazlar</h3><div id="cih"><p class="bos">Bakılıyor</p></div>' + btn('Yeni cihaz bağla, kodu göster', 'data-a="kodgoster"', 'alt')
-    + `<h3>Defter</h3>${btn('Defter başlarken elimdeki para', 'data-f="acilis"', 'alt')}${btn('Yedek dosyası al', 'data-a="yedek"', 'alt')}${S.k.length + S.parca.length + S.kisi.length + S.is.length ? '' : '<label class="go alt">Yedekten geri yükle<input type="file" id="geriyuk" accept=".json,application/json" hidden></label>'}${btn('Telefon kayboldu, kodu değiştir', 'data-a="koddegis"', 'sil')}`,
-    async sonra() { let h; try { const l = await Esit.cihazlar(); h = l.map(c => row(esc(c.ad || 'Adsız'), c.id === Esit.ben().cihaz ? 'Bu cihaz' : `Son bağlantı ${tarih(c.z)} ${saat(c.z)}`, '')).join(''); } catch { h = yok('Liste için internet gerekiyor.'); } if ($('cih')) $('cih').innerHTML = h; } },
-  yenikod: { b: 'Dükkân kodu değişmiş', d: 'Bağlan', g: () => '<p>Bu cihazın kodu eskimiş. Öteki cihazda Ayarlar bölümünden yeni kodu alın. Burada yazdıklarınız duruyor, bağlanınca gönderilir.</p>' + I('kod', 'Dükkân kodu', '', 'autocapitalize="characters" placeholder="XXXX-XXXX-XXXX"') },
+    + '<h3>Defteri açabilenler</h3><div id="cih"><p class="bos">Bakılıyor</p></div>'
+    + `<h3>Defter</h3>${btn('Defter başlarken elimdeki para', 'data-f="acilis"', 'alt')}${btn('Yedek dosyası al', 'data-a="yedek"', 'alt')}${S.k.length + S.parca.length + S.kisi.length + S.is.length ? '' : '<label class="go alt">Yedekten geri yükle<input type="file" id="geriyuk" accept=".json,application/json" hidden></label>'}`,
+    sonra: kisilerCiz },
   kayit: { b: 'Kayıt', g: v => { const e = bul(S.k, +v), a = anlat(e), duzen = F[e.tip] && !['sayim', 'kasafark'].includes(e.tip); return `<div><h3>${esc(a.ad)}</h3><p>${tarih(e.z)} ${saat(e.z)}${a.t !== null ? `<br>Tutar: <b>${eksi(a.t)}</b>` : ''}<br>${esc(a.alt)}${e.kim ? `<br>Yazan: ${esc(e.kim)}${e.duzelten ? `, düzelten: ${esc(e.duzelten)}` : ''}` : ''}</p></div>${duzen ? btn('Düzelt', `data-f="${e.tip}" data-d="${e.id}"`) : ''}${e.tip === 'satis' ? btn('Müşteri iade etti', `data-f="iade" data-v="${e.pid}"`, 'alt') : ''}${e.isid && !(ek === 'isler' && alt === e.isid) ? btn('İşi aç', `data-a="ac" data-e="isler" data-v="${e.isid}"`, 'alt') : ''}${btn(e.tip === 'teslim' ? 'Teslimi geri aç' : 'Bu kaydı sil', `data-a="ksil" data-v="${e.id}"`, 'sil')}`; } }
 };
 const kalemSil = x => x ? btn('Bunu işten çıkar', `data-a="kalemsil" data-v="${x.id}"`, 'sil') : '';
@@ -294,7 +293,7 @@ function yap(is_) {
   } catch (h) { S = Esit.kur(once);[ek, alt, hes] = yer; if (form?.e) form.e = bul(S.k, form.e.id); if (form?.x) form.x = is(alt).kl.find(k => k.id === form.x.id); if (!h.m) throw h; $('hata') ? ($('hata').textContent = h.m, $('hata').scrollIntoView({ block: 'nearest' })) : soyle(h.m, false); }
 }
 function kaydet() {
-  const f = F[form.ad]; if (form.ad === 'yenikod') return kodGir(); if (!f.k) return;
+  const f = F[form.ad]; if (!f.k) return;
   yap(() => {
     if ($('f-on')) { const d = yuv(f.top() - od(odOku())); if (d < 0 && !['kapora', 'odeme'].includes(f.mod)) dur('Ödenen para tutardan fazla.'); if (d > 0 && f.mod === 'tam') dur('Ödemenin tamamını yazın.'); }
     return f.k(form.v, form.e, form.x);
@@ -322,8 +321,8 @@ const A = {
   parcasil(v) { yap(() => { parca(+v).gizli = true; ek = 'parca'; alt = null; return 'Parça listeden kaldırıldı'; }); },
   undo() { if (!eskisi) return; Esit.ekle(eskisi[0]); S = Esit.defter();[ek, alt, hes] = eskisi[1]; eskisi = null; ciz(); soyle('Geri alındı', false); },
   addegis() { const ad = oku_('ben'); if (!ad) return $('hata').textContent = 'Adınızı yazın.'; Esit.adDegis(ad); kapat(); soyle('Adınız değişti', false); },
-  kodgoster(v, b) { b.outerHTML = `<p class="kod">${Esit.kodYaz(Esit.ben().kod)}</p><p class="kal">Yeni telefonda programı açıp bu kodu yazın. Kodu bilen herkes defteri görür, dükkân dışından kimseye vermeyin.</p>`; },
-  async koddegis(v, b) { if (!b.dataset.emin) { b.dataset.emin = 1; b.textContent = 'Emin misiniz? Öteki cihazlara yeni kod yazılacak'; return; } b.disabled = true; try { const k = await Esit.kodDegis(); $('sh').querySelector('form').innerHTML = `<h3>Yeni dükkân kodu</h3><p class="kod">${Esit.kodYaz(k)}</p><p class="kal">Eski kod artık çalışmaz. Bu kodu kâğıda yazın ve öteki cihazlara girin.</p>${btn('Yazdım, kapat', 'data-a="kapat"')}`; } catch { $('hata').textContent = 'Değiştirilemedi. İnternet bağlantısına bakın.'; b.disabled = false; } },
+  async kisiekle(v, b) { const e = oku_('gmail'); if (!e) return $('hata').textContent = 'Gmail adresini yazın.'; b.disabled = true; $('hata').textContent = ''; try { await Esit.kisiEkle(e); await kisilerCiz(); soyle('Eklendi, artık kendi hesabıyla girebilir', false); } catch (h) { b.disabled = false; $('hata').textContent = h.message === 'ADRES' ? 'Adres eksik görünüyor. Örnek: ahmet@gmail.com' : 'Eklenemedi. İnternet bağlantısına bakın.'; } },
+  async cikar(v, b) { if (!b.dataset.emin) { b.dataset.emin = 1; b.textContent = 'Emin misiniz?'; return; } b.disabled = true; try { await Esit.cikar(b.dataset.e || null, b.dataset.c || null); await kisilerCiz(); soyle('Çıkarıldı', false); } catch { b.disabled = false; $('hata').textContent = 'Çıkarılamadı. İnternet bağlantısına bakın.'; } },
   async yedek() {
     const ad = `dukkan-defteri-${isoGun(Date.now())}.json`, f = new File([JSON.stringify({ defter: 1, d: Esit.duzle(S) })], ad, { type: 'application/json' });
     if ('ontouchstart' in window && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch {} return; }
@@ -347,36 +346,40 @@ $('tel').addEventListener('input', e => {
 
 /* ---- ortak defterle bağlantı ---- */
 let gelen = false;
-const DURUM = () => { const n = Esit.bekleyen(), b = n ? ` ${n} değişiklik gönderilmeyi bekliyor, internet gelince kendiliğinden gider.` : ''; return { tamam: ['Güncel', 'Bütün cihazlar aynı defteri görüyor.'], bekle: ['Bağlanıyor', 'Bağlanıyor.' + b], yolla: ['Gönderiliyor', 'Gönderiliyor.'], yok: [n ? `Çevrimdışı, ${n} bekliyor` : 'Çevrimdışı', 'Şu an bağlantı yok, yazmaya devam edebilirsiniz.' + b], kod: ['Kod değişmiş', 'Dükkân kodu değişmiş.'], dolu: ['Yer kalmadı', 'Bu cihazda yer kalmadı. Biraz yer açın.'], kapali: ['', ''] }[Esit.durum()]; };
+const DURUM = () => { const n = Esit.bekleyen(), b = n ? ` ${n} değişiklik gönderilmeyi bekliyor, internet gelince kendiliğinden gider.` : ''; return { tamam: ['Güncel', 'Bütün cihazlar aynı defteri görüyor.'], bekle: ['Bağlanıyor', 'Bağlanıyor.' + b], yolla: ['Gönderiliyor', 'Gönderiliyor.'], yok: [n ? `Çevrimdışı, ${n} bekliyor` : 'Çevrimdışı', 'Şu an bağlantı yok, yazmaya devam edebilirsiniz.' + b], dolu: ['Yer kalmadı', 'Bu cihazda yer kalmadı. Biraz yer açın.'], kapali: ['', ''] }[Esit.durum()]; };
 function haber(yeni) {
   if (Esit.durum() === 'kapali') { S = null; document.body.innerHTML = '<div class="kur"><h1>Defter başka pencerede açık</h1><p>Karışmasın diye bu pencere durdu.</p><button class="go" onclick="location.reload()">Burada kullan</button></div>'; return; }
+  if (Esit.durum() === 'giris' && S) { S = null; form = null; $('tel').hidden = true; return karsila('Bu cihazın izni kaldırılmış ya da yenilenmesi gerekiyor. Yeniden girin; burada yazdıklarınız duruyor.'); }
   if (!S) return; const d = DURUM(); $('drm').textContent = d[0]; $('drm').dataset.d = Esit.durum(); if ($('ayd')) $('ayd').textContent = d[1];
-  if (Esit.durum() === 'kod' && !form) ac('yenikod');
   if (!yeni) return;
   // Form açıkken ekran değişmez, kapanınca yenilenir
   if (form) { gelen = true; return; }
   S = Esit.defter(); const el = document.activeElement, ara = el?.id === 'ara' && [el.selectionStart, el.selectionEnd], y = [$('sc').scrollTop, $('yan').scrollTop];
   ciz(); $('sc').scrollTop = y[0]; $('yan').scrollTop = y[1]; if (ara) { $('ara').focus({ preventScroll: true }); $('ara').setSelectionRange(...ara); }
 }
-async function kodGir() { try { await Esit.kodGir(Esit.kodOku(oku_('kod'))); kapat(); soyle('Bağlandı', false); } catch (h) { $('hata').textContent = h.message === 'KOD' ? 'Kod tutmadı, bir daha bakın.' : 'Bağlanılamadı. İnternete bakın.'; } }
+async function kisilerCiz() {
+  let h; try {
+    const r = await Esit.kisiler(), at = (oz, ad) => r.sahip ? `<button type="button" class="cik" data-a="cikar" ${oz} aria-label="${esc(ad)} çıkar">Çıkar</button>` : '';
+    h = r.uye.map(u => `<div class="uye"><div class="uy"><b>${esc(u.e)}</b><small>${u.s ? 'Defterin sahibi' : 'Kayıt yazabilir'}</small></div>${u.s ? '' : at(`data-e="${esc(u.e)}"`, u.e)}</div>` + (r.cihaz || []).filter(c => c.e === u.e).map(c => `<div class="uye alt"><div class="uy">${esc(c.ad || 'Adsız')}<small>${c.id === Esit.ben().cihaz ? 'Bu cihaz' : `Son bağlantı ${tarih(c.z)} ${saat(c.z)}`}</small></div>${c.id === Esit.ben().cihaz ? '' : at(`data-c="${esc(c.id)}"`, c.ad || 'Cihazı')}</div>`).join('')).join('')
+      + (r.sahip ? I('gmail', 'Birini ekle', '', 'type="email" inputmode="email" autocapitalize="none" autocomplete="off" placeholder="Gmail adresi"') + btn('Ekle', 'data-a="kisiekle"', 'alt') : '');
+  } catch { h = yok('Liste için internet gerekiyor.'); }
+  if ($('cih')) $('cih').innerHTML = h;
+}
 function defteriAc() { S = Esit.defter(); $('kur').hidden = true; $('tel').hidden = false; ciz(); haber(); }
 
 /* ---- ilk açılış ---- */
-async function karsila() {
+const GOOGLE = '<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.7 7.2l7.7 6C44.4 38 47 32 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.500 14.500 0 0 1 0-9.200l-8-6.200a24 24 0 0 0 0 21.600z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-5 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>';
+const GHATA = { VAZGEC: 'Giriş tamamlanmadı. Bir daha deneyin.', ESKI: 'Giriş yarıda kaldı. Bir daha deneyin.', AG: 'Bağlanılamadı. İnternete bakıp tekrar deneyin.' };
+function karsila(not = '') {
   const K = $('kur'), ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
   K.hidden = false;
   if (ios) { K.innerHTML = `<h1>Dükkân defteri</h1><p>Önce programı ana ekrana ekleyin:</p><ol><li>Safari’de Paylaş’a basın. Göremiyorsanız adres çubuğunun solundaki çizgili düğmeye basın, Paylaş orada.</li><li>“Ana Ekrana Ekle”yi seçin. Listede yoksa önce “Daha Fazla”ya basın.</li><li>Sağ üstteki “Ekle”ye basın.</li><li>Ana ekrandaki Defter simgesinden açın.</li></ol>`; return; }
-  K.innerHTML = '<h1>Dükkân defteri</h1><p>Bağlanıyor</p>';
-  let var_; try { var_ = await Esit.varMi(); } catch { K.innerHTML = '<h1>Dükkân defteri</h1><p>İlk açılışta internet gerekiyor.</p><button class="go" type="button" onclick="location.reload()">Tekrar dene</button>'; return; }
-  K.innerHTML = `<h1>Dükkân defteri</h1><form id="kf" novalidate>${I('ad', 'Adınız', '', 'placeholder="Kayıtlarda bu ad görünür"')}${var_ ? I('kod', 'Dükkân kodu', '', 'autocapitalize="characters" placeholder="XXXX-XXXX-XXXX"') + '<p class="kal">Kod, defterin açık olduğu cihazda Ayarlar bölümünde yazıyor.</p>' : '<p>Bu ilk cihaz. Defteri burada açın, öteki cihazlar için size bir kod verilecek.</p>'}<p id="kh" class="eksi" role="alert"></p><button class="go">${var_ ? 'Deftere bağlan' : 'Yeni defter aç'}</button></form>`;
-  $('kf').onsubmit = async e => {
-    e.preventDefault(); const ad = oku_('ad'), h = t => $('kh').textContent = t, b = $('kf').querySelector('button'); if (!ad) return h('Adınızı yazın.');
-    b.disabled = true; h('');
-    try {
-      if (var_) { const kod = Esit.kodOku(oku_('kod')); if (kod.length !== 12) throw Error('KOD'); await Esit.baglan(ad, kod); defteriAc(); }
-      else { const kod = await Esit.kurYeni(ad); K.innerHTML = `<h1>Defteriniz açıldı</h1><p>Dükkân kodunuz:</p><p class="kod">${Esit.kodYaz(kod)}</p><p>Bu kodu bir kâğıda yazıp saklayın. Öteki telefonda ve bilgisayarda bunu girince aynı defter açılır. Kodu bilen herkes defteri görür.</p><button class="go" type="button" id="kt">Yazdım, defteri aç</button>`; $('kt').onclick = defteriAc; }
-    } catch (x) { b.disabled = false; h(x.message === 'KOD' ? 'Kod tutmadı, bir daha bakın.' : x.message === 'VAR' ? 'Defter başka cihazda açılmış. Sayfayı yenileyin.' : 'Bağlanılamadı. İnternete bakıp tekrar deneyin.'); }
-  };
+  K.innerHTML = `<h1>Dükkân defteri</h1><p>Google hesabınızla girin, defteriniz açılsın.</p><p id="kh" class="eksi" role="alert">${esc(not)}</p><button class="go google" type="button" id="gg">${GOOGLE}Google ile gir</button><p class="giz"><a href="gizlilik.html">Gizlilik</a></p>`;
+  $('gg').onclick = async () => { const m = window.webkit?.messageHandlers?.giris, a = await Esit.girisAdres(!!m); if (m) m.postMessage(a); else location.href = a; };
+}
+async function googleGeldi(parca) {
+  $('kur').hidden = false; $('kur').innerHTML = '<h1>Dükkân defteri</h1><p>Defteriniz açılıyor</p>';
+  try { await Esit.girisBitir(parca); defteriAc(); } catch (h) { karsila(h.message === 'UYE' ? `${h.eposta || 'Bu hesap'} bu defteri açamıyor. Başka hesapla girin ya da defterin sahibi Ayarlar’dan bu adresi eklesin.` : GHATA[h.message] || GHATA.AG); }
 }
 
 $('tel').addEventListener('change', async e => {
@@ -386,5 +389,10 @@ $('tel').addEventListener('change', async e => {
 genis.addEventListener('change', () => S && !form && ciz());
 setInterval(() => { if (S && !form && cizGun !== new Date().toDateString() && document.activeElement?.id !== 'ara') ciz(); }, 60000);
 if ('serviceWorker' in navigator) { const ilk = !navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').catch(() => {}); let bir; navigator.serviceWorker.addEventListener('controllerchange', () => { if (ilk || bir) return; bir = 1; const t = setInterval(() => { if (!form && !$('tel').hidden) { clearInterval(t); location.reload(); } }, 1500); }); }
-Esit.basla(haber).then(b => b ? defteriAc() : karsila(), () => { $('kur').hidden = false; $('kur').innerHTML = '<h1>Defter açılamadı</h1><p>Tarayıcı bu cihazda kayıt tutmaya izin vermiyor. Gizli pencerede açtıysanız normal pencerede açın.</p>'; });
+window.googleGeldi = googleGeldi;
+const GELEN = /[#&](id_token|error)=/.test(location.hash) ? location.hash.slice(1) : '';
+if (GELEN) history.replaceState(null, '', location.pathname);
+// Mac programı girişi kendi penceresinde açar, sonuç ona geri verilir
+if (/(^|&)state=mac-/.test(GELEN)) { $('kur').innerHTML = '<h1>Giriş tamam</h1><p>Defter programına dönebilirsiniz.</p>'; location.href = 'dukkandefteri://giris#' + GELEN; }
+else Esit.basla(haber).then(b => GELEN ? googleGeldi(GELEN) : b ? defteriAc() : karsila(), () => { $('kur').hidden = false; $('kur').innerHTML = '<h1>Defter açılamadı</h1><p>Tarayıcı bu cihazda kayıt tutmaya izin vermiyor. Gizli pencerede açtıysanız normal pencerede açın.</p>'; });
 }
