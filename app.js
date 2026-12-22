@@ -365,7 +365,7 @@ function defteriAc() { S = Esit.defter(); $('kur').hidden = true; $('tel').hidde
 async function karsila() {
   const K = $('kur'), ios = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
   K.hidden = false;
-  if (ios) { K.innerHTML = `<h1>Dükkân defteri</h1><p>Önce programı ana ekrana ekleyin:</p><ol><li>Safari’de Paylaş düğmesine basın (kutudan çıkan ok).</li><li>“Ana Ekrana Ekle”yi seçin, sonra “Ekle”ye basın.</li><li>Ana ekrandaki Defter simgesinden açın.</li></ol>`; return; }
+  if (ios) { K.innerHTML = `<h1>Dükkân defteri</h1><p>Önce programı ana ekrana ekleyin:</p><ol><li>Safari’de Paylaş’a basın. Göremiyorsanız adres çubuğunun solundaki çizgili düğmeye basın, Paylaş orada.</li><li>“Ana Ekrana Ekle”yi seçin. Listede yoksa önce “Daha Fazla”ya basın.</li><li>Sağ üstteki “Ekle”ye basın.</li><li>Ana ekrandaki Defter simgesinden açın.</li></ol>`; return; }
   K.innerHTML = '<h1>Dükkân defteri</h1><p>Bağlanıyor</p>';
   let var_; try { var_ = await Esit.varMi(); } catch { K.innerHTML = '<h1>Dükkân defteri</h1><p>İlk açılışta internet gerekiyor.</p><button class="go" type="button" onclick="location.reload()">Tekrar dene</button>'; return; }
   K.innerHTML = `<h1>Dükkân defteri</h1><form id="kf" novalidate>${I('ad', 'Adınız', '', 'placeholder="Kayıtlarda bu ad görünür"')}${var_ ? I('kod', 'Dükkân kodu', '', 'autocapitalize="characters" placeholder="XXXX-XXXX-XXXX"') + '<p class="kal">Kod, defterin açık olduğu cihazda Ayarlar bölümünde yazıyor.</p>' : '<p>Bu ilk cihaz. Defteri burada açın, öteki cihazlar için size bir kod verilecek.</p>'}<p id="kh" class="eksi" role="alert"></p><button class="go">${var_ ? 'Deftere bağlan' : 'Yeni defter aç'}</button></form>`;
