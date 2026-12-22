@@ -45,7 +45,10 @@ const Esit = (() => {
 
   /* ---- cihazdaki saklama ---- */
   let db;
-  const ac = () => new Promise((ok, ol) => { const r = indexedDB.open('dukkan-defteri', 1); r.onupgradeneeded = () => r.result.createObjectStore('d'); r.onsuccess = () => ok(db = r.result); r.onerror = () => ol(r.error); });
+  // iPhone'da kayıt alanı ilk açılışta bazen cevap vermez; beklemeyip yeniden istenir
+  const sureli = (p, ms) => Promise.race([p, new Promise((_, ol) => setTimeout(() => ol(Error('SURE')), ms))]);
+  const ac = async () => { for (let i = 0; ; i++) try { return await sureli(ac1(), 3000); } catch (h) { if (i === 3) throw h; } };
+  const ac1 = () => new Promise((ok, ol) => { const r = indexedDB.open('dukkan-defteri', 1); r.onupgradeneeded = () => r.result.createObjectStore('d'); r.onsuccess = () => ok(db = r.result); r.onerror = () => ol(r.error); });
   const al = k => new Promise((ok, ol) => { const r = db.transaction('d').objectStore('d').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ol(r.error); });
   const koy = o => new Promise((ok, ol) => { if (kapali) return ok(); const t = db.transaction('d', 'readwrite'), s = t.objectStore('d'); for (const k in o) s.put(o[k], k); t.oncomplete = ok; t.onerror = t.onabort = () => ol(t.error); });
 
@@ -106,7 +109,7 @@ const Esit = (() => {
     async basla(f) {
       haber = f; await ac(); navigator.storage?.persist?.();
       // Aynı cihazda iki pencere açılırsa sonuncusu çalışır, öteki durur
-      await new Promise(ok => navigator.locks ? navigator.locks.request('dukkan-defteri', { steal: true }, () => { ok(); return new Promise(() => {}); }).catch(() => { kapali = true; ws?.close(); de('kapali'); }) : ok());
+      await sureli(new Promise(ok => navigator.locks ? navigator.locks.request('dukkan-defteri', { steal: true }, () => { ok(); return new Promise(() => {}); }).catch(() => { kapali = true; ws?.close(); de('kapali'); }) : ok()), 3000).catch(() => {});
       [ben, uzak, ver, kuyruk, no] = await Promise.all(['ben', 'uzak', 'ver', 'kuyruk', 'no'].map(al)); uzak ??= {}; ver ??= 0; kuyruk ??= []; no ??= 0;
       addEventListener('online', uyan); addEventListener('focus', () => bekle && uyan()); document.addEventListener('visibilitychange', () => document.hidden || uyan());
       esitle(); return ben;
